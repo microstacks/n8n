@@ -6,14 +6,13 @@ PostgreSQL. No model provider or Assistant sandbox is bundled.
 ```text
 Caddy router
 `-- n8n
-    |-- postgres
-    |   `-- secret -> /secret
-    `-- secret
+    `-- postgres
 ```
 
-PostgreSQL and the n8n editor each have a named state volume. Microstacks hands
-the database password and n8n encryption key to the relevant containers from a
-separate credentials volume. No credentials are committed to this repository.
+PostgreSQL and the n8n editor each have a named state volume. Both containers
+read the PostgreSQL password via their standard `*_PASSWORD_FILE` environment
+variables. n8n generates its own encryption key and stores it in `n8n-state`.
+No credentials are committed to this repository.
 
 The [README](README.md), [Sustainable Use License](LICENSE.md), and
 [Enterprise License](LICENSE_EE.md) are from the upstream
@@ -22,13 +21,34 @@ which matches the pinned image in this stack.
 
 ## Deploy privately
 
-On a Mac, deploy normally and open [n8n.microstacks.local](http://n8n.microstacks.local/).
+From a checkout of this repository, prepare the password once on the Docker
+engine where the stack will run. On macOS with Microstacks Sandbox:
 
 ```sh
-stack deploy github.com/microstacks/n8n
+DOCKER_HOST=tcp://127.0.6.7:1983 sh scripts/prepare-postgres.sh
 ```
 
-Use Microstacks 0.7.0-alpha or newer with startup secret handoff. On your Linux
+On Linux, run `sudo sh scripts/prepare-postgres.sh` against the local Docker
+engine. The helper generates a password on a fresh install if `POSTGRES_PASSWORD`
+is unset. To choose your own, set it in the helper's environment before running
+it (with `sudo --preserve-env=POSTGRES_PASSWORD` on Linux if needed). Stack does
+not automatically send your terminal's environment to a GitHub deployment.
+
+For an existing deployment, run the helper **before** taking the old stack
+down. It reuses the password in the old `n8n-credentials` volume and checks that
+the original encryption key is already present in `n8n-state`. Do not set a
+different password when upgrading. Neither the database nor n8n's settings
+file is modified. Keep all your existing volumes.
+
+On a Mac, deploy and open [n8n.microstacks.local](http://n8n.microstacks.local/).
+If the map already exists, run `stack kill -r n8n.microstacks.local` first;
+this removes the running map, not its named volumes.
+
+```sh
+stack deploy github.com/microstacks/n8n n8n.microstacks.local
+```
+
+Use Microstacks 0.7.1-alpha or newer. On your Linux
 host, bind the router to a loopback address. Use `127.0.0.2` if OpenClaw is
 already on `127.0.0.1:80`.
 
@@ -62,16 +82,17 @@ optional Assistant, follow [n8n's self-hosted Assistant setup](https://docs.n8n.
 to configure a provider and a sandbox. Regular workflows do not require them.
 
 Redeploy into the same map on the same node without deleting the `n8n-state`,
-`n8n-postgres`, and `n8n-credentials` volumes. Workflows that used the custom
-**StackHub Models** node need a stock model node instead. This stack no longer
+`n8n-postgres`, or `n8n-db-password` volumes. The old `n8n-credentials` volume is
+kept for migration but is no longer mounted by either service. Workflows that
+used **StackHub Models** need a stock model node instead. This stack no longer
 mounts the old Models or Assistant sandbox volumes; it does not delete them.
 
-A deployment without existing volumes starts with fresh data. If you previously used n8n
+A deployment without existing volumes starts with fresh data. If you used n8n
 inside Personal Assistant, export your workflows from the old n8n editor and
 import them here, then reconnect credentials. Do not delete the old volumes.
 To preserve the full instance, plan a separate migration of the matching
 PostgreSQL backup, n8n state, and encryption key together.
 
-Back up the n8n state, PostgreSQL, and credentials volumes together. Run
-`python3 -m unittest discover -s tests` to check the manifests and secret
-seed locally.
+Back up the n8n state, PostgreSQL, and password volumes together. Run
+`python3 -m unittest discover -s tests` and `node --test tests/*.test.cjs` to
+check the manifests and password migration locally.

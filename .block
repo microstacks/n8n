@@ -18,8 +18,7 @@
     { "key": "DB_POSTGRESDB_PORT", "value": "5432" },
     { "key": "DB_POSTGRESDB_DATABASE", "value": "n8n" },
     { "key": "DB_POSTGRESDB_USER", "value": "n8n" },
-    { "key": "DB_POSTGRESDB_PASSWORD", "value": "secret://127.0.0.1:17373/postgres-password" },
-    { "key": "N8N_ENCRYPTION_KEY", "value": "secret://127.0.0.1:17373/n8n-key" },
+    { "key": "DB_POSTGRESDB_PASSWORD_FILE", "value": "/run/n8n-postgres/password" },
     { "key": "N8N_PATH", "value": "/" },
     { "key": "N8N_PROTOCOL", "value": "http" },
     { "key": "N8N_SECURE_COOKIE", "value": "false" },
@@ -35,7 +34,8 @@
     { "port": 5678, "virtual": 80, "protocol": "tcp" }
   ],
   "volumes": [
-    { "type": "volume", "source": "n8n-state", "target": "/home/node/.n8n" }
+    { "type": "volume", "source": "n8n-state", "target": "/home/node/.n8n" },
+    { "type": "volume", "source": "n8n-db-password", "target": "/run/n8n-postgres", "readOnly": true }
   ],
   "mode": "relative",
   "health": {

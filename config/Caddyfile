@@ -1,0 +1,65 @@
+{
+	admin off
+}
+
+# Validate the browser origin before forwarding to the fixed Models origin.
+(models_setup) {
+	reverse_proxy 127.0.0.1:18191 {
+		header_up Host 127.0.0.1:8081
+		header_up Origin http://127.0.0.1:8081
+	}
+}
+
+:8787 {
+	@private path /v1 /v1/* /_models /_models/*
+	handle @private {
+		respond 404
+	}
+	@models path /models /models/ /chat /chat/* /settings/chat /settings/chat/
+	handle @models {
+		redir * /models/connect 303
+	}
+	@setup path /models/connect /models/connect/*
+	handle @setup {
+		@get {
+			method GET
+			host n8n.microstacks.local 127.0.0.1
+		}
+		@localPost {
+			method POST
+			header Host n8n.microstacks.local
+			header Origin http://n8n.microstacks.local
+		}
+		@tunnelPost {
+			method POST
+			header Host 127.0.0.1:8081
+			header Origin http://127.0.0.1:8081
+		}
+		route {
+			handle @get {
+				import models_setup
+			}
+			handle @localPost {
+				import models_setup
+			}
+			handle @tunnelPost {
+				import models_setup
+			}
+			respond 403
+		}
+	}
+	handle {
+		@home {
+			method GET
+			path /
+			host n8n.microstacks.local 127.0.0.1
+		}
+		route {
+			forward_auth @home 127.0.0.1:18191 {
+				uri /_models/local-ready
+				header_up Host 127.0.0.1:8081
+			}
+			reverse_proxy 127.0.0.1:18192
+		}
+	}
+}

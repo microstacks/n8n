@@ -1,0 +1,28 @@
+{
+  "name": "Try StackHub Models",
+  "active": false,
+  "settings": {"executionOrder": "v1"},
+  "nodes": [
+    {
+      "id": "9bf6644d-842f-49d2-bf0f-2efbe8d2b302",
+      "name": "Run manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "parameters": {},
+      "position": [0, 0]
+    },
+    {
+      "id": "4f6b7e84-8363-4610-880d-28b28a9f2790",
+      "name": "StackHub Models",
+      "type": "CUSTOM.stackHubModels",
+      "typeVersion": 1,
+      "parameters": {"prompt": "Reply with a one-sentence introduction."},
+      "position": [220, 0]
+    }
+  ],
+  "connections": {
+    "Run manually": {
+      "main": [[{"node": "StackHub Models", "type": "main", "index": 0}]]
+    }
+  }
+}

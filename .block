@@ -1,18 +1,19 @@
 {
   "version": 1,
   "type": "component",
-  "name": "n8n",
+  "name": "gateway",
   "path": "/",
   "rank": 1,
-  "hash": "fbbb2396f5694f06e75c7bfc31275d87",
   "image": {
-    "name": "docker.n8n.io/n8nio/n8n@sha256:ff6579e7045a8916ea101cc11081ed7a3593d5cab61ad31d07fa48d2e1155f9b"
+    "name": "caddy",
+    "version": "2"
   },
   "command": [
-    "n8n"
+    "/bin/sh"
   ],
   "args": [
-    "start"
+    "-ec",
+    "printf \"%s\" \"\\$N8N_CADDYFILE\" | base64 -d | exec caddy run --config /dev/stdin --adapter caddyfile"
   ],
   "env": [
     {
@@ -20,102 +21,20 @@
       "value": "true"
     },
     {
-      "key": "com.microstacks.require.endpoint",
-      "value": "127.0.0.1:5432"
-    },
-    {
-      "key": "DB_TYPE",
-      "value": "postgresdb"
-    },
-    {
-      "key": "DB_POSTGRESDB_HOST",
-      "value": "127.0.0.1"
-    },
-    {
-      "key": "DB_POSTGRESDB_PORT",
-      "value": "5432"
-    },
-    {
-      "key": "DB_POSTGRESDB_DATABASE",
-      "value": "n8n"
-    },
-    {
-      "key": "DB_POSTGRESDB_USER",
-      "value": "n8n"
-    },
-    {
-      "key": "DB_POSTGRESDB_PASSWORD",
-      "value": "secret://127.0.0.1:17373/postgres-password"
-    },
-    {
-      "key": "N8N_ENCRYPTION_KEY",
-      "value": "secret://127.0.0.1:17373/n8n-key"
-    },
-    {
-      "key": "N8N_PATH",
-      "value": "/"
-    },
-    {
-      "key": "N8N_PROTOCOL",
-      "value": "http"
-    },
-    {
-      "key": "N8N_SECURE_COOKIE",
-      "value": "false"
-    },
-    {
-      "key": "N8N_LISTEN_ADDRESS",
-      "value": "0.0.0.0"
-    },
-    {
-      "key": "N8N_PROXY_HOPS",
-      "value": "1"
-    },
-    {
-      "key": "N8N_EDITOR_BASE_URL",
-      "value": "http://127.0.0.1:8081/"
-    },
-    {
-      "key": "WEBHOOK_URL",
-      "value": "http://127.0.0.1:8081/"
-    },
-    {
-      "key": "N8N_DIAGNOSTICS_ENABLED",
-      "value": "false"
-    },
-    {
-      "key": "N8N_COMMUNITY_PACKAGES_ENABLED",
-      "value": "false"
-    },
-    {
-      "key": "N8N_BLOCK_ENV_ACCESS_IN_NODE",
-      "value": "true"
-    },
-    {
-      "key": "N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS",
-      "value": "true"
-    },
-    {
-      "key": "NODES_EXCLUDE",
-      "value": "[\"n8n-nodes-base.executeCommand\",\"n8n-nodes-base.localFileTrigger\",\"n8n-nodes-base.readWriteFile\",\"n8n-nodes-base.code\"]"
+      "key": "N8N_CADDYFILE",
+      "value": "ewoJYWRtaW4gb2ZmCn0KCiMgVmFsaWRhdGUgdGhlIGJyb3dzZXIgb3JpZ2luIGJlZm9yZSBmb3J3YXJkaW5nIHRvIHRoZSBmaXhlZCBNb2RlbHMgb3JpZ2luLgoobW9kZWxzX3NldHVwKSB7CglyZXZlcnNlX3Byb3h5IDEyNy4wLjAuMToxODE5MSB7CgkJaGVhZGVyX3VwIEhvc3QgMTI3LjAuMC4xOjgwODEKCQloZWFkZXJfdXAgT3JpZ2luIGh0dHA6Ly8xMjcuMC4wLjE6ODA4MQoJfQp9Cgo6ODc4NyB7CglAcHJpdmF0ZSBwYXRoIC92MSAvdjEvKiAvX21vZGVscyAvX21vZGVscy8qCgloYW5kbGUgQHByaXZhdGUgewoJCXJlc3BvbmQgNDA0Cgl9CglAbW9kZWxzIHBhdGggL21vZGVscyAvbW9kZWxzLyAvY2hhdCAvY2hhdC8qIC9zZXR0aW5ncy9jaGF0IC9zZXR0aW5ncy9jaGF0LwoJaGFuZGxlIEBtb2RlbHMgewoJCXJlZGlyICogL21vZGVscy9jb25uZWN0IDMwMwoJfQoJQHNldHVwIHBhdGggL21vZGVscy9jb25uZWN0IC9tb2RlbHMvY29ubmVjdC8qCgloYW5kbGUgQHNldHVwIHsKCQlAZ2V0IHsKCQkJbWV0aG9kIEdFVAoJCQlob3N0IG44bi5taWNyb3N0YWNrcy5sb2NhbCAxMjcuMC4wLjEKCQl9CgkJQGxvY2FsUG9zdCB7CgkJCW1ldGhvZCBQT1NUCgkJCWhlYWRlciBIb3N0IG44bi5taWNyb3N0YWNrcy5sb2NhbAoJCQloZWFkZXIgT3JpZ2luIGh0dHA6Ly9uOG4ubWljcm9zdGFja3MubG9jYWwKCQl9CgkJQHR1bm5lbFBvc3QgewoJCQltZXRob2QgUE9TVAoJCQloZWFkZXIgSG9zdCAxMjcuMC4wLjE6ODA4MQoJCQloZWFkZXIgT3JpZ2luIGh0dHA6Ly8xMjcuMC4wLjE6ODA4MQoJCX0KCQlyb3V0ZSB7CgkJCWhhbmRsZSBAZ2V0IHsKCQkJCWltcG9ydCBtb2RlbHNfc2V0dXAKCQkJfQoJCQloYW5kbGUgQGxvY2FsUG9zdCB7CgkJCQlpbXBvcnQgbW9kZWxzX3NldHVwCgkJCX0KCQkJaGFuZGxlIEB0dW5uZWxQb3N0IHsKCQkJCWltcG9ydCBtb2RlbHNfc2V0dXAKCQkJfQoJCQlyZXNwb25kIDQwMwoJCX0KCX0KCWhhbmRsZSB7CgkJQGhvbWUgewoJCQltZXRob2QgR0VUCgkJCXBhdGggLwoJCQlob3N0IG44bi5taWNyb3N0YWNrcy5sb2NhbCAxMjcuMC4wLjEKCQl9CgkJcm91dGUgewoJCQlmb3J3YXJkX2F1dGggQGhvbWUgMTI3LjAuMC4xOjE4MTkxIHsKCQkJCXVyaSAvX21vZGVscy9sb2NhbC1yZWFkeQoJCQkJaGVhZGVyX3VwIEhvc3QgMTI3LjAuMC4xOjgwODEKCQkJfQoJCQlyZXZlcnNlX3Byb3h5IDEyNy4wLjAuMToxODE5MgoJCX0KCX0KfQo="
     }
   ],
   "endpoints": [
     {
-      "port": 5678,
+      "port": 8787,
       "virtual": 80,
       "protocol": "tcp"
-    }
-  ],
-  "volumes": [
-    {
-      "type": "volume",
-      "source": "n8n-state",
-      "target": "/home/node/.n8n"
     }
   ],
   "mode": "relative",
   "health": {
     "disabled": true
-  }
+  },
+  "hash": "0c9dfa4bf0bd751fb83500a5614b4ee2"
 }

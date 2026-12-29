@@ -1,0 +1,138 @@
+{
+  "version": 1,
+  "type": "service",
+  "name": "n8n",
+  "path": "/n8n",
+  "rank": 2,
+  "image": {
+    "name": "docker.n8n.io/n8nio/n8n@sha256:ff6579e7045a8916ea101cc11081ed7a3593d5cab61ad31d07fa48d2e1155f9b"
+  },
+  "command": [
+    "/bin/sh"
+  ],
+  "args": [
+    "-ec",
+    "node -e 'const fs = require(\"node:fs\"); const dir = process.env.N8N_CUSTOM_EXTENSIONS; fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(dir + \"/StackHubModels.node.js\", process.env.STACKHUB_MODELS_NODE);' && exec n8n start"
+  ],
+  "env": [
+    {
+      "key": "com.microstacks.block.bind",
+      "value": "true"
+    },
+    {
+      "key": "com.microstacks.require.endpoint",
+      "value": "127.0.0.1:5432"
+    },
+    {
+      "key": "DB_TYPE",
+      "value": "postgresdb"
+    },
+    {
+      "key": "DB_POSTGRESDB_HOST",
+      "value": "127.0.0.1"
+    },
+    {
+      "key": "DB_POSTGRESDB_PORT",
+      "value": "5432"
+    },
+    {
+      "key": "DB_POSTGRESDB_DATABASE",
+      "value": "n8n"
+    },
+    {
+      "key": "DB_POSTGRESDB_USER",
+      "value": "n8n"
+    },
+    {
+      "key": "DB_POSTGRESDB_PASSWORD",
+      "value": "secret://127.0.0.1:17373/postgres-password"
+    },
+    {
+      "key": "N8N_ENCRYPTION_KEY",
+      "value": "secret://127.0.0.1:17373/n8n-key"
+    },
+    {
+      "key": "N8N_PATH",
+      "value": "/"
+    },
+    {
+      "key": "N8N_PROTOCOL",
+      "value": "http"
+    },
+    {
+      "key": "N8N_SECURE_COOKIE",
+      "value": "false"
+    },
+    {
+      "key": "N8N_LISTEN_ADDRESS",
+      "value": "0.0.0.0"
+    },
+    {
+      "key": "N8N_PROXY_HOPS",
+      "value": "1"
+    },
+    {
+      "key": "N8N_EDITOR_BASE_URL",
+      "value": "http://127.0.0.1:8081/"
+    },
+    {
+      "key": "WEBHOOK_URL",
+      "value": "http://127.0.0.1:8081/"
+    },
+    {
+      "key": "N8N_DIAGNOSTICS_ENABLED",
+      "value": "false"
+    },
+    {
+      "key": "N8N_COMMUNITY_PACKAGES_ENABLED",
+      "value": "false"
+    },
+    {
+      "key": "N8N_BLOCK_ENV_ACCESS_IN_NODE",
+      "value": "true"
+    },
+    {
+      "key": "N8N_CUSTOM_EXTENSIONS",
+      "value": "/tmp/stackhub-n8n-nodes"
+    },
+    {
+      "key": "N8N_DISABLED_MODULES",
+      "value": "chat-hub"
+    },
+    {
+      "key": "STACKHUB_MODELS_URL",
+      "value": "http://127.0.0.1:18193/v1"
+    },
+    {
+      "key": "N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS",
+      "value": "true"
+    },
+    {
+      "key": "NODES_EXCLUDE",
+      "value": "[\"n8n-nodes-base.executeCommand\",\"n8n-nodes-base.localFileTrigger\",\"n8n-nodes-base.readWriteFile\",\"n8n-nodes-base.code\"]"
+    },
+    {
+      "key": "STACKHUB_MODELS_NODE",
+      "value": "'use strict';\n\nclass StackHubModels {\n  description = {\n    displayName: 'StackHub Models',\n    name: 'stackHubModels',\n    group: [],\n    version: 1,\n    description: 'Send a prompt to the default model selected in StackHub Models',\n    defaults: { name: 'StackHub Models' },\n    inputs: ['main'],\n    outputs: ['main'],\n    properties: [{\n      displayName: 'Prompt',\n      name: 'prompt',\n      type: 'string',\n      typeOptions: { rows: 4 },\n      default: '',\n      required: true,\n    }],\n  };\n\n  async execute() {\n    const output = [];\n    const input = this.getInputData();\n    for (let index = 0; index < input.length; index++) {\n      const prompt = this.getNodeParameter('prompt', index);\n      if (typeof prompt !== 'string' || !prompt.trim()) throw new Error('Enter a prompt.');\n      const response = await fetch(process.env.STACKHUB_MODELS_URL + '/chat/completions', {\n        method: 'POST',\n        redirect: 'error',\n        headers: { 'Content-Type': 'application/json' },\n        body: JSON.stringify({\n          model: 'models/default',\n          messages: [{ role: 'user', content: prompt }],\n          stream: false,\n        }),\n        signal: AbortSignal.timeout(120000),\n      });\n      if (!response.ok) {\n        await response.body?.cancel();\n        if ([401, 403, 404, 409].includes(response.status)) {\n          throw new Error('Open /models and connect or select a default model.');\n        }\n        throw new Error('StackHub Models returned HTTP ' + response.status + '.');\n      }\n      const result = await response.json();\n      const text = result.choices?.[0]?.message?.content;\n      if (typeof text !== 'string') throw new Error('The selected model did not return text.');\n      output.push({ json: { text, model: result.model }, pairedItem: { item: index } });\n    }\n    return [output];\n  }\n}\n\nmodule.exports = { StackHubModels };\n"
+    }
+  ],
+  "endpoints": [
+    {
+      "port": 5678,
+      "virtual": 18192,
+      "protocol": "tcp"
+    }
+  ],
+  "volumes": [
+    {
+      "type": "volume",
+      "source": "n8n-state",
+      "target": "/home/node/.n8n"
+    }
+  ],
+  "mode": "relative",
+  "health": {
+    "disabled": true
+  },
+  "hash": "ea30ddfe4e26f02810dfe0fea2771ac6"
+}

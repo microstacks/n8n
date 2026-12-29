@@ -1,0 +1,52 @@
+{
+  "name": "OpenClaw Workflow Tools",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "nodes": [
+    {
+      "id": "015ecf5e-1431-4caf-b095-00392c667b32",
+      "name": "MCP Server Trigger",
+      "type": "@n8n/n8n-nodes-langchain.mcpTrigger",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "4ba3f4b2-c278-47b9-84c4-fbafd15c3464",
+      "parameters": {
+        "path": "openclaw",
+        "authentication": "bearerAuth"
+      }
+    },
+    {
+      "id": "1646acef-937c-48cc-a1fb-3f8def8d9a13",
+      "name": "assistant_connection_check",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        200,
+        200
+      ],
+      "parameters": {
+        "description": "Run this read-only test when asked to verify the n8n connection. Takes no inputs and returns a confirmation. It does not touch any third-party services or data.",
+        "source": "parameter",
+        "workflowJson": "{\"name\":\"OpenClaw Connection Check\",\"settings\":{\"executionOrder\":\"v1\"},\"nodes\":[{\"id\":\"1b5abb44-4614-47ee-97d5-556ea0d1b766\",\"name\":\"Called by the MCP tool\",\"type\":\"n8n-nodes-base.executeWorkflowTrigger\",\"typeVersion\":1.1,\"position\":[0,0],\"parameters\":{\"inputSource\":\"passthrough\"}},{\"id\":\"569ebaed-e2bc-42f4-96a2-80c25eba20ab\",\"name\":\"Return confirmation\",\"type\":\"n8n-nodes-base.set\",\"typeVersion\":3.4,\"position\":[240,0],\"parameters\":{\"mode\":\"raw\",\"jsonOutput\":\"{\\\"status\\\":\\\"ok\\\",\\\"message\\\":\\\"OpenClaw reached n8n.\\\"}\",\"options\":{}}}],\"connections\":{\"Called by the MCP tool\":{\"main\":[[{\"node\":\"Return confirmation\",\"type\":\"main\",\"index\":0}]]}}}"
+      }
+    }
+  ],
+  "connections": {
+    "assistant_connection_check": {
+      "ai_tool": [
+        [
+          {
+            "node": "MCP Server Trigger",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

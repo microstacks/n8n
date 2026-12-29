@@ -38,10 +38,13 @@ class N8nStack(unittest.TestCase):
         self.assertEqual(app["DB_POSTGRESDB_HOST"], "127.0.0.1")
         self.assertEqual(app["DB_POSTGRESDB_DATABASE"], db["POSTGRES_DB"])
         self.assertEqual(app["DB_POSTGRESDB_USER"], db["POSTGRES_USER"])
-        self.assertEqual(app["DB_POSTGRESDB_PASSWORD_FILE"], db["POSTGRES_PASSWORD_FILE"])
-        self.assertEqual(app["DB_POSTGRESDB_PASSWORD_FILE"], "/run/n8n-postgres/password")
-        self.assertNotIn("DB_POSTGRESDB_PASSWORD", app)
-        self.assertNotIn("POSTGRES_PASSWORD", db)
+        self.assertEqual(app["DB_POSTGRESDB_PASSWORD"], db["POSTGRES_PASSWORD"])
+        self.assertEqual(db["POSTGRES_PASSWORD"], "n8n-local-postgres")
+        self.assertIn(db["POSTGRES_PASSWORD"], (ROOT / "DEPLOY.md").read_text())
+        self.assertIn(f"ALTER ROLE n8n PASSWORD '{db['POSTGRES_PASSWORD']}'",
+                      (ROOT / "scripts/set-local-postgres-password.sh").read_text())
+        self.assertNotIn("DB_POSTGRESDB_PASSWORD_FILE", app)
+        self.assertNotIn("POSTGRES_PASSWORD_FILE", db)
         self.assertNotIn("N8N_ENCRYPTION_KEY", app)
         self.assertEqual(app["N8N_EDITOR_BASE_URL"], app["WEBHOOK_URL"])
         self.assertEqual(app["N8N_EDITOR_BASE_URL"], "http://127.0.0.1:8081/")
@@ -50,7 +53,6 @@ class N8nStack(unittest.TestCase):
         self.assertEqual(pg["endpoints"], [{"port": 5432, "protocol": "tcp"}])
         self.assertEqual(pg["volumes"], [
             {"type": "volume", "source": "n8n-postgres", "target": "/var/lib/postgresql/data"},
-            {"type": "volume", "source": "n8n-db-password", "target": "/run/n8n-postgres", "readOnly": True},
         ])
 
     def test_editor_uses_stock_entrypoint_and_user_managed_ai(self):
@@ -62,9 +64,7 @@ class N8nStack(unittest.TestCase):
         self.assertFalse(any(key.startswith(custom) for key in env(app)))
         self.assertEqual(app["volumes"], [
             {"type": "volume", "source": "n8n-state", "target": "/home/node/.n8n"},
-            {"type": "volume", "source": "n8n-db-password", "target": "/run/n8n-postgres", "readOnly": True},
         ])
-        self.assertIn(app["image"]["name"], (ROOT / "scripts/prepare-postgres.sh").read_text())
 
     def test_example_workflow_is_inactive_and_requires_bearer_auth(self):
         workflow = load("workflows/openclaw-tools.json")

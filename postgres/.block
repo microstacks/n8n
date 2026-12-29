@@ -27,8 +27,8 @@
       "value": "n8n"
     },
     {
-      "key": "POSTGRES_PASSWORD_FILE",
-      "value": "/run/n8n-postgres/password"
+      "key": "POSTGRES_PASSWORD",
+      "value": "n8n-local-postgres"
     }
   ],
   "endpoints": [
@@ -42,12 +42,6 @@
       "type": "volume",
       "source": "n8n-postgres",
       "target": "/var/lib/postgresql/data"
-    },
-    {
-      "type": "volume",
-      "source": "n8n-db-password",
-      "target": "/run/n8n-postgres",
-      "readOnly": true
     }
   ],
   "mode": "relative",

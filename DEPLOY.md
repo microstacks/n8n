@@ -1,15 +1,13 @@
 # Deploy n8n with Microstacks
 
-A standalone, single-node Microstacks deployment of n8n with StackHub Models.
-It does not install OpenClaw, Ollama, or a vector database.
+A standalone, single-node Microstacks deployment of the stock n8n editor with
+PostgreSQL. No model provider or Assistant sandbox is bundled.
 
 ```text
 Caddy router
-|-- models
 `-- n8n
-    |-- models -> /models
     |-- postgres
-    |   `-- secret -> /n8n/secret
+    |   `-- secret -> /secret
     `-- secret
 ```
 
@@ -45,10 +43,9 @@ from the repository. On your computer, open a private SSH tunnel:
 ssh -N -L 127.0.0.1:8081:127.0.0.2:80 USER@HOST
 ```
 
-Open [http://127.0.0.1:8081](http://127.0.0.1:8081). The router opens
-**Models** on the first visit. Connect a model or continue without one, then
-create the n8n owner account if needed. This stack uses HTTP behind
-the SSH tunnel. Do not bind it to `0.0.0.0`. Inbound third-party webhooks need
+Open [http://127.0.0.1:8081](http://127.0.0.1:8081) and create the n8n owner
+account if needed. This stack uses HTTP behind the SSH tunnel. Do not bind it
+to `0.0.0.0`. Inbound third-party webhooks need
 a separately configured HTTPS endpoint; schedules and outbound API requests
 don't need one.
 
@@ -60,17 +57,21 @@ required accounts, and test before publishing. The optional
 It requires a bearer credential before publishing and does not configure or
 start an OpenClaw client.
 
-Add the **StackHub Models** action to a workflow to use the configured model
-without a separate n8n credential. See [model setup](docs/models.md).
+Models and credentials can be configured in n8n for each workflow. To use the
+optional Assistant, follow [n8n's self-hosted Assistant setup](https://docs.n8n.io/deploy/host-n8n/configure-n8n/set-up-n8n-assistant.md)
+to configure a provider and a sandbox. Regular workflows do not require them.
 
-A standalone deployment starts with fresh data. If you previously used n8n
+Redeploy into the same map on the same node without deleting the `n8n-state`,
+`n8n-postgres`, and `n8n-credentials` volumes. Workflows that used the custom
+**StackHub Models** node need a stock model node instead. This stack no longer
+mounts the old Models or Assistant sandbox volumes; it does not delete them.
+
+A deployment without existing volumes starts with fresh data. If you previously used n8n
 inside Personal Assistant, export your workflows from the old n8n editor and
 import them here, then reconnect credentials. Do not delete the old volumes.
 To preserve the full instance, plan a separate migration of the matching
 PostgreSQL backup, n8n state, and encryption key together.
 
-Back up the n8n state, PostgreSQL, and credentials volumes together. Retain the
-separate `n8n-models` volume to preserve provider connections and the default
-model. Run
+Back up the n8n state, PostgreSQL, and credentials volumes together. Run
 `python3 -m unittest discover -s tests` to check the manifests and secret
 seed locally.

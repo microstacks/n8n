@@ -27,4 +27,9 @@ for (const name of ['codex-device.mjs', 'codex-tools.mjs', 'local-connect.mjs',
   writeFileSync(join(folder, name), files[name], { mode: 0o600 });
 }
 const { serveLocalModels } = await import(pathToFileURL(join(folder, 'local-connect.mjs')));
-serveLocalModels(process.env);
+const { assistantScope, createAssistantModels } = await import('data:text/javascript;base64,' + process.env.N8N_ASSISTANT_MODELS);
+const token = process.env.N8N_ASSISTANT_SERVICE_TOKEN;
+const bind = process.env.BIND_ADDRESS || '127.0.0.1';
+const host = bind.includes(':') ? '[' + bind + ']' : bind;
+serveLocalModels(process.env, undefined, undefined, req => assistantScope(token, req));
+createAssistantModels({ token, upstream: 'http://' + host + ':8789' }).listen(8790, bind);

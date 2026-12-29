@@ -1,4 +1,5 @@
 import base64
+import gzip
 import hashlib
 import json
 import os
@@ -24,7 +25,9 @@ def env(block):
 class N8nStack(unittest.TestCase):
     def test_stack_only_exposes_the_n8n_router(self):
         manifests = {file.relative_to(ROOT).as_posix() for file in ROOT.rglob(".block")}
-        self.assertEqual(manifests, {".block", "models/.block", "n8n/.block", "n8n/models/.block",
+        self.assertEqual(manifests, {".block", "models/.block", "models/assistant-secret/.block",
+                                    "n8n/.block", "n8n/assistant-secret/.block", "n8n/models/.block",
+                                    "n8n/sandbox/.block", "n8n/sandbox/secret/.block",
                                     "n8n/postgres/.block", "n8n/postgres/secret/.block", "n8n/secret/.block"})
         self.assertEqual(load(".stack")["endpoints"], [{"port": 80, "protocol": "tcp"}])
         self.assertEqual(load(".block")["endpoints"], [{"port": 8787, "virtual": 80, "protocol": "tcp"}])
@@ -79,7 +82,7 @@ class N8nStack(unittest.TestCase):
         link = load("n8n/models/.block")
         self.assertEqual((ROOT / "n8n/models" / link["link"]).resolve(strict=True), ROOT / "models")
         self.assertEqual(link["image"], models["image"])
-        self.assertIn(link["endpoints"][0], models["endpoints"])
+        self.assertTrue(all(endpoint in models["endpoints"] for endpoint in link["endpoints"]))
         self.assertEqual(models["volumes"][0]["source"], "n8n-models")
         self.assertEqual(app["STACKHUB_MODELS_URL"], "http://127.0.0.1:18193/v1")
         self.assertEqual(app["N8N_DISABLED_MODULES"], "chat-hub")
@@ -90,12 +93,49 @@ class N8nStack(unittest.TestCase):
         self.assertIn("forward_auth @home 127.0.0.1:18191", routes)
         self.assertIn("/settings/chat", routes)
         self.assertNotIn("18193", routes)
+        self.assertNotIn("18194", routes)
         workflow = load("workflows/stackhub-models.json")
         self.assertFalse(workflow["active"])
         node = workflow["nodes"][1]
         self.assertEqual(node["type"], "CUSTOM.stackHubModels")
         self.assertEqual(set(node["parameters"]), {"prompt"})
         self.assertNotIn("credentials", node)
+
+    def test_assistant_has_a_separate_private_tool_capability(self):
+        app = load("n8n/.block")
+        models = load("models/.block")
+        secret = load("models/assistant-secret/.block")
+        link = load("n8n/assistant-secret/.block")
+        self.assertEqual((ROOT / "n8n/assistant-secret" / link["link"]).resolve(strict=True),
+                         ROOT / "models/assistant-secret")
+        self.assertEqual(link["endpoints"], secret["endpoints"])
+        capability = "secret://127.0.0.1:17374/assistant-token"
+        self.assertEqual(env(app)["N8N_INSTANCE_AI_MODEL_API_KEY"], capability)
+        self.assertEqual(env(models)["N8N_ASSISTANT_SERVICE_TOKEN"], capability)
+        self.assertEqual(env(app)["N8N_INSTANCE_AI_MODEL"], "custom/models/default")
+        self.assertEqual(env(app)["N8N_INSTANCE_AI_MODEL_URL"], "http://127.0.0.1:18194/v1")
+        self.assertEqual(base64.b64decode(env(app)["STACKHUB_N8N_START"]).decode(),
+                         (ROOT / "config/start-n8n.mjs").read_text())
+        self.assertEqual(app["args"][2],
+                         "await import('data:text/javascript;base64,' + process.env.STACKHUB_N8N_START)")
+        self.assertEqual(base64.b64decode(env(app)["STACKHUB_ASSISTANT_PICKER"]).decode(),
+                         (ROOT / "config/assistant-picker.cjs").read_text())
+        self.assertEqual(base64.b64decode(env(models)["N8N_ASSISTANT_MODELS"]).decode(),
+                         (ROOT / "config/assistant-models.mjs").read_text())
+        bundle = json.loads(gzip.decompress(base64.b64decode(env(models)["MODELS_WEBUI_BUNDLE"])))
+        for name in ("codex-device.mjs", "codex-tools.mjs"):
+            self.assertEqual(bundle[name], (ROOT / "config" / name).read_text())
+        self.assertIn({"type": "volume", "source": "n8n-assistant-sandbox",
+                       "target": "/run/n8n-assistant", "readOnly": True}, app["volumes"])
+        self.assertNotIn("docker.sock", json.dumps(app))
+        sandbox = load("n8n/sandbox/.block")
+        self.assertEqual(sandbox["labels"]["com.microstacks.workspace.adapter"], "v1")
+        self.assertEqual(env(app)["N8N_SANDBOX_SERVICE_URL"], "http://127.0.0.1:18080")
+        self.assertEqual(env(app)["N8N_SANDBOX_SERVICE_API_KEY"], capability)
+        self.assertEqual(env(sandbox)["STACK_WORKSPACE_TOKEN"], capability)
+        self.assertEqual(base64.b64decode(env(sandbox)["STACK_WORKSPACE_ADAPTER"]).decode(),
+                         (ROOT / "config/workspace-adapter.mjs").read_text())
+        self.assertNotIn("docker.sock", json.dumps(sandbox))
 
     def test_example_workflow_is_inactive_and_requires_bearer_auth(self):
         workflow = load("workflows/openclaw-tools.json")

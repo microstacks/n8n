@@ -38,7 +38,8 @@ StackHub Models supplies the model and returns function calls to n8n. n8n
 keeps control of workflow actions and approvals. The Codex process does not
 get a shell or the n8n application's credentials.
 Independent requests use separate Codex turns, so one waiting for a tool
-result does not block another. Tool results can resume only their original call.
+result does not occupy a running slot. A bounded queue absorbs bursts and
+prioritizes tool continuations. Tool results can resume only their original call.
 
 The Assistant's code workspace is separate from n8n's workflow Code node
 runner. Deploy with the Stack build that supports the workspace adapter.

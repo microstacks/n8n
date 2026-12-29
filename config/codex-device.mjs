@@ -6,11 +6,11 @@ import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { ApiError } from './server.mjs';
 import { codexTools, createToolTurn } from './codex-tools.mjs';
+import { createTurnAdmission } from './codex-admission.mjs';
 
 const version = '0.180.0';
 const verificationUrl = 'https://auth.openai.com/codex/device';
 const loginTimeout = 15 * 60_000;
-const maxActiveTurns = 4;
 const cliEnv = { PATH: dirname(process.execPath) + ':/usr/local/bin:/usr/bin:/bin', LANG: 'C.UTF-8' };
 const modelPattern = /^[A-Za-z0-9_.:-]{1,200}$/;
 const textRoles = new Set(['user', 'assistant', 'system', 'developer']);
@@ -113,6 +113,7 @@ export function createCodexDevice({ issuer, directory, binary, binaryArgs = [], 
   let connected = false, polling = false, shuttingDown = false, restoring, localBusy = false, textActive = false;
   const textQueue = [];
   const turns = new Set();
+  const admission = createTurnAdmission(turns);
   const signInRequired = () => new ApiError(401, local ? 'Connect ChatGPT at /models/connect.' : 'Connect ChatGPT in StackHub My Models.');
 
   function releaseText() {
@@ -360,7 +361,11 @@ export function createCodexDevice({ issuer, directory, binary, binaryArgs = [], 
     if (!connected) throw signInRequired();
     if (toolScope && Array.isArray(body.messages) && body.messages.at(-1)?.role === 'tool') {
       for (const turn of turns) {
-        if (turn.matches?.(body, model, toolScope)) return turn.resume(body, model, toolScope, res, signal);
+        if (!turn.matches?.(body, model, toolScope)) continue;
+        const slot = await admission.wait(signal, true);
+        try {
+          return await turn.resume(body, model, toolScope, res, signal);
+        } finally { slot.release(); }
       }
       throw new ApiError(409, 'No active ChatGPT tool call matches this request.');
     }
@@ -379,24 +384,32 @@ export function createCodexDevice({ issuer, directory, binary, binaryArgs = [], 
         outputSchema.type !== 'object' || JSON.stringify(outputSchema).length > 65_536)) {
       throw new ApiError(400, 'Use text or an object JSON schema with this ChatGPT connection.');
     }
-    const rpc = await getRuntime();
-    signal.throwIfAborted();
-    if (attempt || localBusy) throw new ApiError(429, 'ChatGPT sign-in is in progress. Please retry shortly.');
-    if (turns.size >= maxActiveTurns) throw new ApiError(429, 'The ChatGPT turn limit is reached. Please retry shortly.');
+    const slot = await admission.wait(signal);
+    try {
+      signal.throwIfAborted();
+      if (!connected) throw signInRequired();
+      if (attempt || localBusy) throw new ApiError(429, 'ChatGPT sign-in is in progress. Please retry shortly.');
+      const rpc = await getRuntime();
+      signal.throwIfAborted();
+      if (attempt || localBusy) throw new ApiError(429, 'ChatGPT sign-in is in progress. Please retry shortly.');
+      const tools = toolScope && body.tools !== undefined && body.tool_choice !== 'none' && !outputSchema
+        ? codexTools(body) : [];
+      return await executeTurn({ rpc, slot, body, input, model, toolScope, tools, outputSchema, res, signal });
+    } finally { slot.release(); }
+  }
+
+  async function executeTurn({ rpc, slot, body, input, model, toolScope, tools, outputSchema, res, signal }) {
     // A failed cleanup must not stop the shared app server while a different
     // request owns an active thread on it.
     const stopWhenIdle = () => {
       if (runtime === rpc && [...turns].filter(turn => turn.runtime === rpc).length <= 1) rpc.stop();
     };
-    if (toolScope && body.tools !== undefined && body.tool_choice !== 'none' && !outputSchema) {
-      const tools = codexTools(body);
-      if (tools.length) {
-        const active = createToolTurn({ rpc: { request: rpc.request, stop: stopWhenIdle },
-          cwd, model, scope: toolScope, body: { ...body, messages: input }, tools, done: () => turns.delete(active) });
-        active.runtime = rpc;
-        turns.add(active);
-        return active.start(res, signal);
-      }
+    if (tools.length) {
+      const active = createToolTurn({ rpc: { request: rpc.request, stop: stopWhenIdle },
+        cwd, model, scope: toolScope, body: { ...body, messages: input }, tools, done: () => admission.forget(active) });
+      active.runtime = rpc;
+      slot.track(active);
+      return active.start(res, signal);
     }
     let threadId, turnId, content = '';
     let resolve, reject;
@@ -418,7 +431,7 @@ export function createCodexDevice({ issuer, directory, binary, binaryArgs = [], 
         else reject(new Error('ChatGPT could not complete this reply.'));
       }
     } };
-    turns.add(active);
+    slot.track(active);
     const abort = () => reject(new Error('ChatGPT reply was interrupted.'));
     signal.addEventListener('abort', abort, { once: true });
     let done = false;
@@ -443,7 +456,7 @@ export function createCodexDevice({ issuer, directory, binary, binaryArgs = [], 
       if (!done && threadId && turnId) await rpc.request('turn/interrupt', { threadId, turnId }, 3000).catch(stopWhenIdle);
       else if (!done && threadId) stopWhenIdle();
       if (threadId && runtime === rpc) await rpc.request('thread/unsubscribe', { threadId }, 3000).catch(stopWhenIdle);
-      turns.delete(active);
+      admission.forget(active);
     }
     if (res.destroyed || signal.aborted) return;
     if (stream) { chunk({}, 'stop'); res.end('data: [DONE]\n\n'); }

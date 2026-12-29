@@ -123,7 +123,7 @@ class N8nStack(unittest.TestCase):
         self.assertEqual(base64.b64decode(env(models)["N8N_ASSISTANT_MODELS"]).decode(),
                          (ROOT / "config/assistant-models.mjs").read_text())
         bundle = json.loads(gzip.decompress(base64.b64decode(env(models)["MODELS_WEBUI_BUNDLE"])))
-        for name in ("codex-device.mjs", "codex-tools.mjs"):
+        for name in ("codex-admission.mjs", "codex-device.mjs", "codex-tools.mjs"):
             self.assertEqual(bundle[name], (ROOT / "config" / name).read_text())
         self.assertIn({"type": "volume", "source": "n8n-assistant-sandbox",
                        "target": "/run/n8n-assistant", "readOnly": True}, app["volumes"])

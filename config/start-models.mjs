@@ -22,7 +22,7 @@ if (!existsSync('/opt/models-codex')) symlinkSync(runtime, '/opt/models-codex', 
 
 const folder = mkdtempSync('/tmp/n8n-models-');
 const files = JSON.parse(gunzipSync(Buffer.from(process.env.MODELS_WEBUI_BUNDLE, 'base64')).toString());
-for (const name of ['codex-device.mjs', 'codex-tools.mjs', 'local-connect.mjs',
+for (const name of ['codex-admission.mjs', 'codex-device.mjs', 'codex-tools.mjs', 'local-connect.mjs',
   'model-preferences.mjs', 'models-setup-page.mjs', 'provider-connections.mjs', 'server.mjs']) {
   writeFileSync(join(folder, name), files[name], { mode: 0o600 });
 }

@@ -236,7 +236,9 @@ test('parked n8n tool turns do not block independent completions or exchange res
   }
   const first = (await choice(await send(initial))).message;
   const second = (await choice(await send(initial))).message;
-  assert.notEqual(first.tool_calls[0].id, second.tool_calls[0].id);
+  const others = [];
+  for (let index = 0; index < 4; index++) others.push((await choice(await send(initial))).message);
+  assert.equal(new Set([first, second, ...others].map(message => message.tool_calls[0].id)).size, 6);
   assert.equal((await choice(await send(initial, { auth: '', tool: false }))).message.content, 'Plain request completed');
   const resume = (message, content) => [...initial, message, {
     role: 'tool', tool_call_id: message.tool_calls[0].id, content,
@@ -245,5 +247,36 @@ test('parked n8n tool turns do not block independent completions or exchange res
   assert.equal((await send(result, { auth: 'Bearer unrelated' })).status, 409);
   assert.equal((await choice(await send(result))).message.content, 'Second draft checked');
   assert.equal((await choice(await send(resume(first, 'First draft checked')))).message.content, 'First draft checked');
+  const finished = await Promise.all(others.map(async message =>
+    (await choice(await send(resume(message, message.tool_calls[0].id)))).message.content));
+  assert.deepEqual(finished, others.map(message => message.tool_calls[0].id));
   assert.equal((await send(result)).status, 409);
+});
+
+test('queues bursts and lets continuations free retained turns before new work starts', async t => {
+  const dir = await unpackModels(t);
+  const { createTurnAdmission } = await import(pathToFileURL(join(dir, 'codex-admission.mjs')));
+  const turns = new Set();
+  const admission = createTurnAdmission(turns, { maxRunning: 1, maxRetained: 1 });
+  const signal = new AbortController().signal;
+  const first = await admission.wait(signal);
+  const turn = {};
+  first.track(turn);
+  let nextStarted = false;
+  const next = admission.wait(signal).then(slot => { nextStarted = true; return slot; });
+  const abandoned = new AbortController();
+  const cancel = admission.wait(abandoned.signal);
+  abandoned.abort();
+  await assert.rejects(cancel, { name: 'AbortError' });
+  first.release();
+  await Promise.resolve();
+  assert.equal(nextStarted, false, 'the retained turn still owns its saved state');
+  const continuation = await admission.wait(signal, true);
+  admission.forget(turn);
+  await Promise.resolve();
+  assert.equal(nextStarted, false, 'continuation still owns the running slot');
+  continuation.release();
+  (await next).release();
+  assert.equal(nextStarted, true);
+  assert.equal(turns.size, 0);
 });

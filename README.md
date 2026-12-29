@@ -1,57 +1,73 @@
-# n8n
+![Banner image](https://raw.githubusercontent.com/n8n-io/n8n/master/assets/readme-banner.jpg)
 
-A standalone, single-node Microstacks deployment of n8n. It does not install
-OpenClaw, a model server, or a vector database.
+# n8n – The Platform for AI Agents and Workflow Automation
 
-```text
-Caddy router
-`-- n8n
-    |-- PostgreSQL
-    |   `-- credentials link to /runtime-keys
-    `-- runtime-keys
-```
+Fair-code platform to build and deploy AI agents and workflows. Combine a visual canvas with custom code, run it self-hosted or in the [cloud](https://app.n8n.cloud/login), and connect to 1500+ integrations. AI automation you can trust with real work, from prototype to production.
 
-PostgreSQL and the n8n editor each have a named state volume. Microstacks hands
-the database password and n8n encryption key to the relevant containers from a
-separate credentials volume. No credentials are committed to this repository.
+![n8n.io - Screenshot](https://raw.githubusercontent.com/n8n-io/n8n/master/assets/n8n-screenshot-readme.png)
 
-## Deploy privately
+## Key Capabilities
 
-Use Microstacks 0.7.0-alpha or newer with startup secret handoff. On your Linux
-host, bind the router to a loopback address. Use `127.0.0.2` if OpenClaw is
-already on `127.0.0.1:80`.
+- **AI-Native Automation Platform**: Build and operationalize AI workflows and multi-step agents using your own data, models, and tools
+- **Model Flexibility, No Lock-In**: Connect to OpenAI, Anthropic, Google, or open-source models and switch providers without changing your architecture
+- **From Prototype to Production**: Design multi-step AI workflows with logic, tool use, human approvals, and full observability
+- **Code When You Need It**: Combine visual building with JavaScript, Python, and npm packages for advanced AI workflows
+- **Enterprise-Ready AI**: Self-host or deploy securely with role-based access, audit trails, and support for sensitive data
+- **Leverage What Already Exists**: 1500+ integrations and 9,000+ workflow [templates](https://n8n.io/workflows) to connect AI with your existing systems
+
+## Quick Start
+
+Try n8n instantly with our install script (requires [Docker](https://www.docker.com/)):
 
 ```sh
-sudo stack deploy github.com/microstacks/n8n 127.0.0.2
+curl -fsSL https://get.n8n.io | sh
 ```
 
-To deploy a local checkout instead, run `sudo stack deploy "$PWD" 127.0.0.2`
-from the repository. On your computer, open a private SSH tunnel:
+Or deploy manually with [Docker](https://docs.n8n.io/hosting/installation/docker/):
 
-```sh
-ssh -N -L 127.0.0.1:8081:127.0.0.2:80 USER@HOST
+```
+docker volume create n8n_data
+docker run -it --rm --name n8n -p 5678:5678 -v n8n_data:/home/node/.n8n docker.n8n.io/n8nio/n8n
 ```
 
-Open [http://127.0.0.1:8081](http://127.0.0.1:8081), create the n8n owner
-account, and import or create your first workflow. This profile uses HTTP behind
-the SSH tunnel. Do not bind it to `0.0.0.0`. Inbound third-party webhooks need
-a separately configured HTTPS endpoint; schedules and outbound API requests
-don't need one.
+Access the editor at http://localhost:5678
 
-## Workflows and Existing Data
+## Resources
 
-Import [n8n templates](https://n8n.io/workflows/) in the editor, reconnect the
-required accounts, and test before publishing. The optional
-[MCP connection check](workflows/openclaw-tools.json) is inactive on import.
-It requires a bearer credential before publishing and does not configure or
-start an OpenClaw client.
+- 📚 [Documentation](https://docs.n8n.io)
+- 🔧 [1500+ Integrations](https://n8n.io/integrations)
+- 💡 [Example Workflows](https://n8n.io/workflows)
+- 🤖 [AI & LangChain Guide](https://docs.n8n.io/advanced-ai/)
+- 👥 [Community Forum](https://community.n8n.io)
+- 📖 [Community Tutorials](https://community.n8n.io/c/tutorials/28)
 
-A standalone deployment starts with fresh data. If you previously used n8n
-inside Personal Assistant, export your workflows from the old n8n editor and
-import them here, then reconnect credentials. Do not delete the old volumes.
-To preserve the full instance, plan a separate migration of the matching
-PostgreSQL backup, n8n state, and encryption key together.
+## Support
 
-Back up all three standalone volumes together. Run
-`python3 -m unittest discover -s tests` to check the manifests and secret
-seed locally.
+Need help? Our community forum is the place to get support and connect with other users:
+[community.n8n.io](https://community.n8n.io)
+
+## License
+
+n8n is [fair-code](https://faircode.io) distributed under the [Sustainable Use License](https://github.com/n8n-io/n8n/blob/master/LICENSE.md) and [n8n Enterprise License](https://github.com/n8n-io/n8n/blob/master/LICENSE_EE.md).
+
+- **Source Available**: Always visible source code
+- **Self-Hostable**: Deploy anywhere
+- **Extensible**: Add your own nodes and functionality
+
+[Enterprise Licenses](mailto:license@n8n.io) available for additional features and support.
+
+Additional information about the license model can be found in the [docs](https://docs.n8n.io/n8n-community-license/).
+
+## Contributing
+
+Found a bug 🐛 or have a feature idea ✨? Check our [Contributing Guide](https://github.com/n8n-io/n8n/blob/master/CONTRIBUTING.md) for a setup guide & best practices.
+
+## Join the Team
+
+Want to shape the future of automation? Check out our [job posts](https://n8n.io/careers) and join our team!
+
+## What does n8n mean?
+
+**Short answer:** It means "nodemation" and is pronounced as n-eight-n.
+
+**Long answer:** "I get that question quite often (more often than I expected) so I decided it is probably best to answer it here. While looking for a good name for the project with a free domain I realized very quickly that all the good ones I could think of were already taken. So, in the end, I chose nodemation. 'node-' in the sense that it uses a Node-View and that it uses Node.js and '-mation' for 'automation' which is what the project is supposed to help with. However, I did not like how long the name was and I could not imagine writing something that long every time in the CLI. That is when I then ended up on 'n8n'." - **Jan Oberhauser, Founder and CEO, n8n.io**

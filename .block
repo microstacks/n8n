@@ -4,6 +4,7 @@
   "name": "n8n",
   "path": "/",
   "rank": 1,
+  "hash": "fbbb2396f5694f06e75c7bfc31275d87",
   "image": {
     "name": "docker.n8n.io/n8nio/n8n@sha256:ff6579e7045a8916ea101cc11081ed7a3593d5cab61ad31d07fa48d2e1155f9b"
   },

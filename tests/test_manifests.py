@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -22,20 +23,25 @@ def env(block):
 class N8nStack(unittest.TestCase):
     def test_stack_only_exposes_the_n8n_router(self):
         manifests = {file.relative_to(ROOT).as_posix() for file in ROOT.rglob(".block")}
-        self.assertEqual(manifests, {".block", "database/.block", "database/credentials/.block", "runtime-keys/.block"})
+        self.assertEqual(manifests, {".block", "postgres/.block", "postgres/secret/.block", "secret/.block"})
         self.assertEqual(load(".stack")["endpoints"], [{"port": 80, "protocol": "tcp"}])
         self.assertEqual(load(".block")["endpoints"], [{"port": 5678, "virtual": 80, "protocol": "tcp"}])
         for filename in manifests:
             path = (ROOT / filename).parent.relative_to(ROOT)
             self.assertEqual(load(filename)["path"], "/" if path == Path(".") else f"/{path.as_posix()}")
 
+    def test_root_has_a_stable_identity_for_dependency_exports(self):
+        root = load(".block")
+        identity = (root["path"] + root["image"]["name"]).encode()
+        self.assertEqual(root["hash"], hashlib.md5(identity).hexdigest())
+
     def test_private_database_and_shared_keys(self):
         app = env(load(".block"))
-        db = env(load("database/.block"))
-        keys = load("runtime-keys/.block")
-        link = load("database/credentials/.block")
-        path = (ROOT / "database/credentials" / link["link"] / ".block").resolve(strict=True)
-        self.assertEqual(path, ROOT / "runtime-keys/.block")
+        db = env(load("postgres/.block"))
+        keys = load("secret/.block")
+        link = load("postgres/secret/.block")
+        path = (ROOT / "postgres/secret" / link["link"] / ".block").resolve(strict=True)
+        self.assertEqual(path, ROOT / "secret/.block")
         self.assertEqual(link["image"], keys["image"])
         self.assertEqual(link["endpoints"], keys["endpoints"])
         self.assertEqual(app["DB_POSTGRESDB_HOST"], "127.0.0.1")
@@ -47,11 +53,11 @@ class N8nStack(unittest.TestCase):
         self.assertEqual(app["N8N_EDITOR_BASE_URL"], app["WEBHOOK_URL"])
         self.assertEqual(app["N8N_EDITOR_BASE_URL"], "http://127.0.0.1:8081/")
         self.assertEqual(app["N8N_PATH"], "/")
-        self.assertFalse(set(manifest["volumes"][0]["source"] for manifest in (load(".block"), load("database/.block"), keys)) &
-                         {"personal-assistant-n8n", "personal-assistant-postgres", "personal-assistant-credentials"})
+        self.assertEqual([manifest["volumes"][0]["source"] for manifest in (load(".block"), load("postgres/.block"), keys)],
+                         ["n8n-state", "n8n-postgres", "n8n-credentials"])
 
     def test_secret_seed_does_not_rotate_existing_keys(self):
-        args = load("runtime-keys/.block")["args"]
+        args = load("secret/.block")["args"]
         with TemporaryDirectory() as directory:
             path = Path(directory, "secrets.json")
             environ = {**os.environ, "MICROSTACKS_SECRET_FILE": str(path)}
